@@ -1,0 +1,167 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum CompetitionCategory {
+  UI_UX
+  HACKATHON
+  BUSINESS_PLAN
+  KARYA_TULIS
+}
+
+enum TeamPostStatus {
+  OPEN
+  FILLED
+  CLOSED
+}
+
+enum ApplicationType {
+  APPLY
+  INVITE
+}
+
+enum ApplicationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+model User {
+  id         String   @id @default(uuid())
+  cognitoSub String?  @unique
+  email      String   @unique
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  profile              Profile?
+  teamPosts            TeamPost[]        @relation("TeamPostAuthor")
+  applicationsReceived TeamApplication[] @relation("ApplicationApplicant")
+  applicationsSent     TeamApplication[] @relation("ApplicationSender")
+}
+
+model Profile {
+  id             String   @id @default(uuid())
+  userId         String   @unique
+  fullName       String
+  avatarUrl      String?
+  avatarKey      String?
+  major          String
+  university     String
+  graduationYear Int?
+  bio            String?
+  openToTeam     Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skills     UserSkill[]
+  portfolios Portfolio[]
+
+  @@index([major])
+  @@index([university])
+  @@index([openToTeam])
+}
+
+model Skill {
+  id       String      @id @default(uuid())
+  name     String      @unique
+  category String?
+  users    UserSkill[]
+}
+
+model UserSkill {
+  id        String  @id @default(uuid())
+  profileId String
+  skillId   String
+  level     String?
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  skill   Skill   @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, skillId])
+}
+
+model Portfolio {
+  id              String   @id @default(uuid())
+  profileId       String
+  title           String
+  achievement     String
+  competitionName String
+  year            Int
+  description     String?
+  certificateUrl  String?
+  certificateKey  String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+}
+
+model Competition {
+  id              String              @id @default(uuid())
+  title           String
+  category        CompetitionCategory
+  organizer       String
+  description     String
+  deadline        DateTime
+  tags            String[]
+  registrationUrl String?
+  prizePool       String?
+  isActive        Boolean             @default(true)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  teamPosts TeamPost[]
+
+  @@index([category])
+  @@index([deadline])
+  @@index([isActive])
+}
+
+model TeamPost {
+  id             String         @id @default(uuid())
+  authorId       String
+  competitionId  String
+  teamName       String
+  neededRole     String
+  description    String
+  requiredSkills String[]
+  slots          Int            @default(1)
+  status         TeamPostStatus @default(OPEN)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  author       User              @relation("TeamPostAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  competition  Competition       @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  applications TeamApplication[]
+
+  @@index([competitionId])
+  @@index([status])
+}
+
+model TeamApplication {
+  id          String            @id @default(uuid())
+  teamPostId  String
+  applicantId String
+  senderId    String
+  type        ApplicationType
+  message     String?
+  status      ApplicationStatus @default(PENDING)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  teamPost  TeamPost @relation(fields: [teamPostId], references: [id], onDelete: Cascade)
+  applicant User     @relation("ApplicationApplicant", fields: [applicantId], references: [id], onDelete: Cascade)
+  sender    User     @relation("ApplicationSender", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@unique([teamPostId, applicantId])
+  @@index([applicantId])
+  @@index([senderId])
+}
