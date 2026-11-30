@@ -30,9 +30,11 @@ export default function LombaPage() {
   const [deadline, setDeadline] = useState('');
   const [tagsText, setTagsText] = useState('');
   const [prizePool, setPrizePool] = useState('');
+  const [registrationUrl, setRegistrationUrl] = useState('');
   const [description, setDescription] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const loadCompetitions = useCallback(async () => {
     setLoading(true);
@@ -74,6 +76,7 @@ export default function LombaPage() {
           .map((t) => t.trim())
           .filter(Boolean),
         prizePool: prizePool || null,
+        registrationUrl: registrationUrl.trim() || null,
       });
       setShowAddModal(false);
       setTitle('');
@@ -81,7 +84,9 @@ export default function LombaPage() {
       setDeadline('');
       setTagsText('');
       setPrizePool('');
+      setRegistrationUrl('');
       setDescription('');
+      setSuccessMessage('Informasi lomba berhasil ditambahkan.');
       await loadCompetitions();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Gagal menambah lomba.');
@@ -113,6 +118,22 @@ export default function LombaPage() {
           </Link>
         )}
       </div>
+
+      {successMessage && (
+        <div
+          role="status"
+          className="card border-[var(--brand)] mb-5 text-sm flex justify-between items-center"
+        >
+          <span>{successMessage}</span>
+          <button
+            type="button"
+            onClick={() => setSuccessMessage(null)}
+            className="text-xs underline text-[var(--muted)] bg-transparent border-0 cursor-pointer"
+          >
+            Tutup
+          </button>
+        </div>
+      )}
 
       {/* Filter Bar */}
       <div className="card mb-6 space-y-4">
@@ -347,6 +368,7 @@ export default function LombaPage() {
                   <input
                     required
                     type="date"
+                    min={new Date().toISOString().slice(0, 10)}
                     value={deadline}
                     onChange={(e) => setDeadline(e.target.value)}
                     className="input-field"
@@ -381,6 +403,18 @@ export default function LombaPage() {
                   onChange={(e) => setPrizePool(e.target.value)}
                   className="input-field"
                   placeholder="Total hadiah Rp 20.000.000"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold mb-1">
+                  Situs Pendaftaran (opsional)
+                </label>
+                <input
+                  type="url"
+                  value={registrationUrl}
+                  onChange={(e) => setRegistrationUrl(e.target.value)}
+                  className="input-field"
+                  placeholder="https://contoh-lomba.com/daftar"
                 />
               </div>
               <div>

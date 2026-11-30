@@ -3,15 +3,15 @@
 @tailwind utilities;
 
 :root {
-  --bg: #f6f7fb;
+  --bg: #f5f7fb;
   --surface: #ffffff;
   --ink: #14213d;
-  --muted: #5b6479;
-  --line: #dde1ec;
-  --brand: #2f4bff;
+  --muted: #68718a;
+  --line: #e3e7ef;
+  --brand: #3157d5;
   --brand-ink: #ffffff;
-  --warm: #ffb703;
-  --warm-ink: #3a2a00;
+  --warm: #f4b84a;
+  --warm-ink: #4a3505;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -49,12 +49,16 @@ body {
   background: var(--bg);
   color: var(--ink);
   line-height: 1.5;
+  background-image:
+    radial-gradient(circle at 8% 4%, color-mix(in srgb, var(--brand) 7%, transparent), transparent 24rem),
+    radial-gradient(circle at 92% 18%, color-mix(in srgb, var(--warm) 8%, transparent), transparent 20rem);
 }
 
 .wrap {
-  max-width: 1040px;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: 0 20px;
+  padding-left: 24px;
+  padding-right: 24px;
 }
 
 .btn {
@@ -161,6 +165,46 @@ body {
 a:focus-visible {
   outline: 3px solid var(--brand);
   outline-offset: 2px;
+}
+
+.btn {
+  border-radius: 10px;
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--brand) 16%, transparent);
+}
+
+.btn-ghost {
+  box-shadow: none;
+}
+
+.chip {
+  border-radius: 9px;
+  padding: 7px 12px;
+}
+
+.chip[aria-pressed='true'] {
+  background: var(--brand);
+  color: var(--brand-ink);
+  border-color: var(--brand);
+}
+
+.card {
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(31, 42, 68, 0.055);
+}
+
+.post-card {
+  border-radius: 16px;
+  border-left-width: 1px;
+  box-shadow: 0 8px 24px rgba(31, 42, 68, 0.045);
+}
+
+.tag {
+  border-radius: 7px;
+  color: var(--muted);
+}
+
+.input-field {
+  border-radius: 10px;
 }
 
 @media (prefers-reduced-motion: reduce) {

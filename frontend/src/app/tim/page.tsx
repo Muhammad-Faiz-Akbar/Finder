@@ -3,7 +3,7 @@
 import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Plus, Search, Check, X as XIcon, Users, Inbox } from 'lucide-react';
+import { Plus, Search, Check, X as XIcon, Users, Inbox, Clock3 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { formatDeadlineId } from '@/lib/format';
 import { Competition, TeamApplication, TeamPost } from '@/types';
@@ -18,7 +18,7 @@ function TeamFinderContent() {
   const initialCompId = searchParams.get('competitionId') || '';
 
   const { isAuthenticated, profile } = useAuth();
-  const [tab, setTab] = useState<'posts' | 'applications'>('posts');
+  const [tab, setTab] = useState<'posts' | 'applications' | 'history'>('posts');
   const [posts, setPosts] = useState<TeamPost[]>([]);
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [applications, setApplications] = useState<TeamApplication[]>([]);
@@ -38,6 +38,13 @@ function TeamFinderContent() {
   const [description, setDescription] = useState('');
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  const [creatingCompetition, setCreatingCompetition] = useState(false);
+  const [newCompetitionTitle, setNewCompetitionTitle] = useState('');
+  const [newCompetitionCategory, setNewCompetitionCategory] = useState('Hackathon');
+  const [newCompetitionOrganizer, setNewCompetitionOrganizer] = useState('');
+  const [newCompetitionDeadline, setNewCompetitionDeadline] = useState('');
+  const [newCompetitionDescription, setNewCompetitionDescription] = useState('');
 
   // Modal lamar tim
   const [applyTarget, setApplyTarget] = useState<TeamPost | null>(null);
@@ -83,7 +90,7 @@ function TeamFinderContent() {
   }, [loadPosts]);
 
   useEffect(() => {
-    if (tab === 'applications') {
+    if (tab === 'applications' || tab === 'history') {
       loadApplications();
     }
   }, [tab, loadApplications]);
@@ -93,8 +100,25 @@ function TeamFinderContent() {
     setFormError(null);
     setCreating(true);
     try {
+      let targetCompetitionId = competitionId;
+
+      if (creatingCompetition) {
+        if (!newCompetitionDeadline) {
+          throw new Error('Tanggal lomba wajib diisi.');
+        }
+        const competitionRes = await api.createCompetition({
+          title: newCompetitionTitle,
+          category: newCompetitionCategory,
+          organizer: newCompetitionOrganizer,
+          description: newCompetitionDescription,
+          deadline: new Date(`${newCompetitionDeadline}T23:59:59Z`).toISOString(),
+          tags: [],
+        });
+        targetCompetitionId = competitionRes.data.id;
+      }
+
       await api.createTeamPost({
-        competitionId,
+        competitionId: targetCompetitionId,
         teamName,
         neededRole,
         description,
@@ -110,6 +134,11 @@ function TeamFinderContent() {
       setSkillsText('');
       setDescription('');
       setSlots(1);
+      setCreatingCompetition(false);
+      setNewCompetitionTitle('');
+      setNewCompetitionOrganizer('');
+      setNewCompetitionDeadline('');
+      setNewCompetitionDescription('');
       setMessage('Lowongan anggota tim berhasil dipublikasikan!');
       await loadPosts();
     } catch (err) {
@@ -213,6 +242,15 @@ function TeamFinderContent() {
         >
           <Inbox size={15} />
           Lamaran & Undangan
+        </button>
+        <button
+          type="button"
+          className="chip flex items-center gap-2"
+          aria-pressed={tab === 'history'}
+          onClick={() => setTab('history')}
+        >
+          <Clock3 size={15} />
+          Riwayat Undangan
         </button>
       </div>
 
@@ -394,6 +432,66 @@ function TeamFinderContent() {
             Masuk sekarang
           </Link>
         </div>
+      ) : tab === 'history' ? (
+        <section className="space-y-4">
+          <div>
+            <h2 className="text-xl font-bold m-0">Riwayat Undangan Tim</h2>
+            <p className="text-sm text-[var(--muted)] mt-1 mb-0">
+              Semua undangan masuk dan undangan yang pernah dikirim.
+            </p>
+          </div>
+          {applications.filter((app) => app.type === 'INVITE').length === 0 ? (
+            <div className="card border-dashed text-sm text-[var(--muted)] text-center py-10">
+              Belum ada riwayat undangan tim.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {applications
+                .filter((app) => app.type === 'INVITE')
+                .map((app) => {
+                  const sentByMe = app.senderId === profile?.userId;
+                  return (
+                    <article key={app.id} className="card space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="tag">{sentByMe ? 'Undangan Terkirim' : 'Undangan Masuk'}</span>
+                        <span className="tag font-semibold">
+                          {app.status === 'PENDING'
+                            ? 'Menunggu'
+                            : app.status === 'ACCEPTED'
+                            ? 'Diterima'
+                            : 'Ditolak'}
+                        </span>
+                      </div>
+                      <h3 className="m-0 text-lg">{app.teamPost.teamName}</h3>
+                      <div className="text-sm text-[var(--muted)]">
+                        {app.teamPost.neededRole} · {app.teamPost.competition.title}
+                      </div>
+                      <div className="text-sm">
+                        {sentByMe ? 'Kepada: ' : 'Dikirim oleh: '}
+                        <strong>
+                          {sentByMe
+                            ? app.applicant.profile?.fullName || app.applicant.email
+                            : app.sender.profile?.fullName || 'Ketua Tim'}
+                        </strong>
+                      </div>
+                      {app.message && (
+                        <p className="text-sm text-[var(--muted)] bg-[var(--bg)] p-2.5 rounded-xl m-0">
+                          "{app.message}"
+                        </p>
+                      )}
+                      <div className="text-xs text-[var(--muted)]">
+                        Tanggal: {new Date(app.createdAt).toLocaleDateString('id-ID', {
+                          day: '2-digit',
+                          month: 'long',
+                          year: 'numeric',
+                        })}
+                      </div>
+                    </article>
+                  );
+                })}
+            </div>
+          )}
+        </section>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Kotak Masuk */}
@@ -450,7 +548,7 @@ function TeamFinderContent() {
 
                   {app.message && (
                     <p className="text-sm text-[var(--muted)] bg-[var(--bg)] p-2.5 rounded-xl m-0">
-                      &ldquo;{app.message}&rdquo;
+                      "{app.message}"
                     </p>
                   )}
 
@@ -552,8 +650,16 @@ function TeamFinderContent() {
                 <label className="block text-sm font-semibold mb-1">Pilih Lomba</label>
                 <select
                   required
-                  value={competitionId}
-                  onChange={(e) => setCompetitionId(e.target.value)}
+                  value={creatingCompetition ? '__new__' : competitionId}
+                  onChange={(e) => {
+                    if (e.target.value === '__new__') {
+                      setCreatingCompetition(true);
+                      setCompetitionId('');
+                    } else {
+                      setCreatingCompetition(false);
+                      setCompetitionId(e.target.value);
+                    }
+                  }}
                   className="input-field"
                 >
                   <option value="">-- Pilih lomba --</option>
@@ -562,8 +668,71 @@ function TeamFinderContent() {
                       {c.title} ({c.categoryLabel})
                     </option>
                   ))}
+                  <option value="__new__">Tambah lomba baru</option>
                 </select>
               </div>
+              {creatingCompetition && (
+                <div className="border border-[var(--line)] rounded-xl p-3 space-y-3 bg-[var(--bg)]">
+                  <div className="text-sm font-bold">Informasi Lomba Baru</div>
+                  <div>
+                    <label className="block text-sm font-semibold mb-1">Nama Lomba</label>
+                    <input
+                      required
+                      value={newCompetitionTitle}
+                      onChange={(e) => setNewCompetitionTitle(e.target.value)}
+                      className="input-field"
+                      placeholder="Contoh: Oprec Nasional 2026"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-sm font-semibold mb-1">Kategori</label>
+                      <select
+                        value={newCompetitionCategory}
+                        onChange={(e) => setNewCompetitionCategory(e.target.value)}
+                        className="input-field"
+                      >
+                        <option value="Hackathon">Hackathon</option>
+                        <option value="UI/UX">UI/UX</option>
+                        <option value="Business Plan">Business Plan</option>
+                        <option value="Karya Tulis">Karya Tulis</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-semibold mb-1">Batas Pendaftaran</label>
+                      <input
+                        required
+                        type="date"
+                        min={new Date().toISOString().slice(0, 10)}
+                        value={newCompetitionDeadline}
+                        onChange={(e) => setNewCompetitionDeadline(e.target.value)}
+                        className="input-field"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold mb-1">Penyelenggara</label>
+                    <input
+                      required
+                      value={newCompetitionOrganizer}
+                      onChange={(e) => setNewCompetitionOrganizer(e.target.value)}
+                      className="input-field"
+                      placeholder="Nama panitia atau organisasi"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold mb-1">Deskripsi Lomba</label>
+                    <textarea
+                      required
+                      rows={2}
+                      value={newCompetitionDescription}
+                      onChange={(e) => setNewCompetitionDescription(e.target.value)}
+                      className="input-field"
+                      placeholder="Jelaskan lomba atau kegiatan yang akan diikuti..."
+                    />
+                  </div>
+                </div>
+              )}
               <div>
                 <label className="block text-sm font-semibold mb-1">Nama Tim</label>
                 <input
