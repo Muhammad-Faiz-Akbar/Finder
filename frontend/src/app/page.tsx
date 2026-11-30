@@ -173,7 +173,7 @@ export default function HomePage() {
             href="/lomba"
             className="text-sm font-semibold text-[var(--brand)] no-underline mb-4"
           >
-            Lihat semua lomba →
+            Lihat semua lomba
           </Link>
         </div>
 
@@ -239,13 +239,13 @@ export default function HomePage() {
               href="/talenta"
               className="text-sm font-semibold text-[var(--brand)] no-underline"
             >
-              Cari talenta →
+              Cari talenta
             </Link>
             <Link
               href="/tim"
               className="text-sm font-semibold text-[var(--brand)] no-underline"
             >
-              Semua lowongan →
+              Semua lowongan
             </Link>
           </div>
         </div>

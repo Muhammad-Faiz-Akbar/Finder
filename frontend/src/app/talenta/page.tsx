@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Search, UserPlus, X } from 'lucide-react';
 import { api } from '@/lib/api';
-import { StudentProfile, TeamPost } from '@/types';
+import { StudentProfile, TeamApplication, TeamPost } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { Avatar } from '@/components/Avatar';
 
@@ -29,6 +29,7 @@ export default function TalentaPage() {
   const [inviteMsg, setInviteMsg] = useState('');
   const [inviting, setInviting] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [inviteHistory, setInviteHistory] = useState<TeamApplication[]>([]);
 
   const loadProfiles = useCallback(async () => {
     setLoading(true);
@@ -55,14 +56,21 @@ export default function TalentaPage() {
     async function loadMyPosts() {
       if (!isAuthenticated || !myProfile?.userId) return;
       try {
-        const res = await api.getTeamPosts({
-          authorId: myProfile.userId,
-          status: 'OPEN',
-        });
-        setMyTeamPosts(res.data);
-        if (res.data.length > 0) setSelectedPostId(res.data[0].id);
+        const [postsRes, applicationsRes] = await Promise.all([
+          api.getTeamPosts({
+            authorId: myProfile.userId,
+            status: 'OPEN',
+          }),
+          api.getApplications('outgoing'),
+        ]);
+        setMyTeamPosts(postsRes.data);
+        if (postsRes.data.length > 0) setSelectedPostId(postsRes.data[0].id);
+        setInviteHistory(
+          applicationsRes.data.filter((application) => application.type === 'INVITE')
+        );
       } catch {
         setMyTeamPosts([]);
+        setInviteHistory([]);
       }
     }
     loadMyPosts();
@@ -83,6 +91,14 @@ export default function TalentaPage() {
       setStatusMsg(`Undangan tim berhasil dikirim ke ${inviteTarget.fullName}!`);
       setInviteTarget(null);
       setInviteMsg('');
+      try {
+        const applicationsRes = await api.getApplications('outgoing');
+        setInviteHistory(
+          applicationsRes.data.filter((application) => application.type === 'INVITE')
+        );
+      } catch {
+        // Riwayat tetap dapat dimuat ulang saat halaman dibuka kembali.
+      }
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : 'Gagal mengirim undangan.');
     } finally {
@@ -115,6 +131,45 @@ export default function TalentaPage() {
             Tutup
           </button>
         </div>
+      )}
+
+      {isAuthenticated && inviteHistory.length > 0 && (
+        <section className="mb-6">
+          <div className="mb-3">
+            <h2 className="text-lg font-bold m-0">Riwayat Undangan Terkirim</h2>
+            <p className="text-sm text-[var(--muted)] m-0">
+              Status undangan yang pernah kamu kirim kepada mahasiswa.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {inviteHistory.slice(0, 6).map((invite) => (
+              <article key={invite.id} className="card py-4 flex items-start justify-between gap-3">
+                <div>
+                  <div className="font-semibold">
+                    {invite.applicant.profile?.fullName || invite.applicant.email}
+                  </div>
+                  <div className="text-sm text-[var(--muted)]">
+                    {invite.teamPost.teamName} · {invite.teamPost.competition.title}
+                  </div>
+                  <div className="text-xs text-[var(--muted)] mt-1">
+                    {new Date(invite.createdAt).toLocaleDateString('id-ID', {
+                      day: '2-digit',
+                      month: 'long',
+                      year: 'numeric',
+                    })}
+                  </div>
+                </div>
+                <span className="tag shrink-0 font-semibold">
+                  {invite.status === 'PENDING'
+                    ? 'Menunggu'
+                    : invite.status === 'ACCEPTED'
+                    ? 'Diterima'
+                    : 'Ditolak'}
+                </span>
+              </article>
+            ))}
+          </div>
+        </section>
       )}
 
       {/* Filter Panel */}
@@ -194,6 +249,11 @@ export default function TalentaPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {profiles.map((p) => {
             const isMe = myProfile?.id === p.id;
+            const alreadyInvited = inviteHistory.some(
+              (invite) =>
+                invite.applicantId === p.userId &&
+                invite.status === 'PENDING'
+            );
             return (
               <article key={p.id} className="card flex flex-col gap-3">
                 <div className="flex items-start justify-between gap-3">
@@ -234,6 +294,7 @@ export default function TalentaPage() {
                   {!isMe && (
                     <button
                       type="button"
+                      disabled={alreadyInvited}
                       onClick={() => {
                         if (!isAuthenticated) {
                           router.push('/masuk');
@@ -243,7 +304,13 @@ export default function TalentaPage() {
                       }}
                       className="btn text-xs py-2 px-3"
                     >
-                      <UserPlus size={14} /> Undang
+                      {alreadyInvited ? (
+                        'Undangan Terkirim'
+                      ) : (
+                        <>
+                          <UserPlus size={14} /> Undang
+                        </>
+                      )}
                     </button>
                   )}
                 </div>
